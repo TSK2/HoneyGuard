@@ -9,7 +9,7 @@
 | Format | ONNX, dynamic INT8 quantization — 67 MB, CPU only (`onnxruntime` + `tokenizers`) |
 | Released file | `model-v3` in [Releases](https://github.com/TSK2/HoneyGuard/releases) (`my_security_model_prod_int8.onnx`, `tokenizer.json`, `config.json`) |
 | Decision threshold | 0.5 (argmax), fixed before testing |
-| Deployed as | 2nd stage of the SOAR engine: commands with rule score ≥ 100 are blocked by rules; **all others** go to this model |
+| Deployed as | 2nd stage of the SOAR engine: commands matching a decisive ATT&CK technique or ≥ 2 ATT&CK tactics are blocked by rules; **all others** go to this model |
 
 ## Intended use
 
