@@ -39,20 +39,22 @@ Built as a capstone project to answer two questions: *can honeypot data be turne
 
 ## Results
 
-Test set: 356 commands (101 new honeypot command templates + 255 real benign commands), time-based split so no test template appears in training.
+Evaluated with a time-based split (no test command template appears in training), two-annotator label checks and the pitfall checklist of Arp et al. (USENIX Security 2022). Full details, second test set and limitations: **[Model card](docs/MODEL_CARD.md)**.
 
-| Method | Precision | Recall | F1 | FPR | Latency |
+Test 1: 356 commands (101 new honeypot command templates + 255 real benign commands).
+
+| Method | Precision | Recall | F1 [95% CI] | FPR | Latency |
 |---|---|---|---|---|---|
-| Rules only | 1.000 | 0.209 | 0.346 | 0.000 | 0.03 ms |
-| Small LLM only (Llama 3.2 3B) | 0.121 | 1.000 | 0.216 | 1.000 | 3,521 ms |
-| DistilBERT INT8 only | 0.786 | 0.767 | 0.776 | 0.029 | 18.7 ms |
-| **Rules + DistilBERT INT8 (deployed)** | **0.795** | **0.814** | **0.805** | **0.029** | **18.3 ms** |
+| Rules only | 1.000 | 0.209 | 0.346 [0.18, 0.49] | 0.000 | 0.03 ms |
+| Small LLM only (Llama 3.2 3B) | 0.121 | 1.000 | 0.216 [0.16, 0.27] | 1.000 | 3,521 ms |
+| Rules + LLM (previous setup) | 0.735 | 0.581 | 0.649 [0.52, 0.76] | 0.029 | 247 ms |
+| **Rules + DistilBERT INT8** | **0.795** | **0.814** | **0.805 [0.71, 0.89]** | **0.029** | **18.3 ms** |
 
-- Across 3 seeds the deployed setup scores **F1 0.76 ± 0.01**.
-- On the 1 GB EC2 instance the INT8 model (67 MB) adds ~150–170 MB of RAM and answers in ~20 ms, with no dependency on an external GPU/LLM.
-- Adding real benign commands to training cut the false-positive rate on normal commands from **26.8% → 2.9–5.2%**.
-
-Full details: [`docs/RESULTS_SUMMARY.md`](docs/RESULTS_SUMMARY.md) (Korean).
+- Representative score across 3 seeds: **F1 0.764 ± 0.010**; ROC-AUC 0.956, PR-AUC 0.809.
+- Label agreement between two annotators: Cohen's κ 0.844 (test 1), 0.929 (test 2).
+- Adding real benign commands to training cut false positives on normal usage from **26.8% → 2.9–5.2%**.
+- On a newer second test set (150 commands) the model was weaker than rules + LLM (F1 0.703 vs 0.889); this was mostly caused by 28 inconsistent training labels, fixed in the released `model-v3`. Over both test sets the two setups are equal (F1 0.758 vs 0.765).
+- On the 1 GB EC2 instance the INT8 model (67 MB) adds ~150–170 MB of RAM and answers in ~20 ms, with no external GPU/LLM.
 
 ## Repository layout
 
@@ -62,7 +64,7 @@ Full details: [`docs/RESULTS_SUMMARY.md`](docs/RESULTS_SUMMARY.md) (Korean).
 | `soar/` | SOAR receiver, rule engine, NLP judge, Slack notifier, MITRE map, dashboard, Nginx/systemd configs, decoy website (`www/`) |
 | `ml/` | Training (`train_v2.py`), ONNX export, evaluation and labeling tools, labeling guide |
 | `data/sample_commands.csv` | ~100 labeled sample commands (IPs, URLs, domains, hashes masked) |
-| `docs/` | Deployment guide, rule-score rationale, evaluation notes, memory test (Korean) |
+| `docs/` | [Model card](docs/MODEL_CARD.md), deployment guide, rule-score rationale, evaluation notes (Korean) |
 | `tools/dashboard_tunnel.bat` | Opens the dashboard through an SSH tunnel from Windows |
 
 ## Quick start
@@ -80,7 +82,7 @@ Requirements: Python 3.10+ — see `soar/requirements.txt` and `sensor/requireme
 ## Data & model
 
 - **Dataset:** the full labeled dataset is still being updated and is not published. `data/sample_commands.csv` contains a masked sample. Benign commands collected from personal shell histories are never published.
-- **Model:** a DistilBERT classifier fine-tuned on labeled honeypot commands, exported to ONNX and quantized to INT8. Download it from [Releases](../../releases).
+- **Model:** a DistilBERT classifier fine-tuned on labeled honeypot commands, exported to ONNX and quantized to INT8. Download it from [Releases](../../releases). `model-v3` was trained on all labeled data, so the reported test scores are not an unbiased estimate for it — see the [model card](docs/MODEL_CARD.md).
 
 ## Security notes
 
