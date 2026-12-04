@@ -1,0 +1,19 @@
+[Unit]
+Description=HoneyGuard sensor log sender (Cowrie -> AWS, AES-256-GCM)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu
+Environment=HOME=/home/ubuntu
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/ai_env/bin/python -u log_sender.py
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/ubuntu/sender.log
+StandardError=append:/home/ubuntu/sender.log
+
+[Install]
+WantedBy=multi-user.target

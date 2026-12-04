@@ -1,0 +1,11 @@
+flask
+waitress
+mysql-connector-python
+cryptography
+requests
+onnxruntime
+tokenizers
+numpy
+streamlit
+pandas
+plotly

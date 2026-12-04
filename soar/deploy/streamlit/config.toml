@@ -1,0 +1,21 @@
+# HoneyGuard SOC 대시보드 테마 -> 서버의 ~/.streamlit/config.toml 로 복사
+[theme]
+base = "dark"
+primaryColor = "#22D3EE"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#111A2E"
+textColor = "#E2E8F0"
+font = "sans serif"
+
+[server]
+headless = true
+port = 8501
+# 서버 내부에서만 열림 -> 외부에서는 SSH 터널로만 접속 (8501 보안 그룹 규칙 삭제)
+address = "127.0.0.1"
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

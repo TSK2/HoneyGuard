@@ -1,0 +1,19 @@
+[Unit]
+Description=HoneyGuard SOAR receiver (rule + NLP auto-block)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu
+Environment=HOME=/home/ubuntu
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/venv/bin/python3 -u soar_receiver.py
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/ubuntu/soar.log
+StandardError=append:/home/ubuntu/soar.log
+
+[Install]
+WantedBy=multi-user.target

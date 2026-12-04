@@ -1,0 +1,18 @@
+[Unit]
+Description=HoneyGuard Streamlit dashboard (127.0.0.1:8501, SSH tunnel only)
+After=network-online.target honeyguard-soar.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu
+Environment=HOME=/home/ubuntu
+ExecStart=/home/ubuntu/venv/bin/streamlit run dashboard_aws.py
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/ubuntu/dashboard.log
+StandardError=append:/home/ubuntu/dashboard.log
+
+[Install]
+WantedBy=multi-user.target
