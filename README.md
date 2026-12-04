@@ -1,8 +1,10 @@
 # HoneyGuard
 
+**English** · [한국어](README.ko.md)
+
 **Multi-cloud honeypot with a lightweight AI judge that blocks attackers automatically.**
 
-A Cowrie honeypot on one cloud server collects real SSH/Telnet attacks. Every login attempt and command is shipped (encrypted) to a SOAR engine on a second cloud server, scored by a rule engine, judged by a small INT8 NLP model, and — if malicious — the attacker's IP is blocked on the protected server with an alert sent to Slack. A Streamlit dashboard shows everything in real time.
+A Cowrie honeypot on one cloud server collects real SSH/Telnet attacks. Every login attempt and command is shipped (encrypted) to a SOAR engine on a second cloud server, screened by ATT&CK-based rules, judged by a small INT8 NLP model, and — if malicious — the attacker's IP is blocked on the protected server with an alert sent to Slack. A Streamlit dashboard shows everything in real time.
 
 Built as a capstone project to answer two questions: *can honeypot data be turned into real defense*, and *can that run on free-tier servers with 1 GB of RAM?*
 
