@@ -15,27 +15,86 @@ Built as a capstone project to answer two questions: *can honeypot data be turne
 
 ## Architecture
 
-```
- Attacker ──SSH/Telnet──▶ ┌──────────────────────────┐
-                          │ Sensor (Oracle Cloud)    │
-                          │  Cowrie honeypot :22/:23 │
-                          │  sensor/log_sender.py    │
-                          └────────────┬─────────────┘
-                                       │ AES-GCM encrypted batches (shared key)
-                                       ▼
-                          ┌──────────────────────────────────────────────┐
-                          │ SOAR engine (AWS EC2)                         │
-                          │  soar/soar_receiver.py                        │
-                          │   1. rule_engine.py   – regex rules, 0-100 pt │
-                          │   2. nlp_judge.py     – INT8 DistilBERT (ONNX)│
-                          │   3. block via iptables + TTL / re-offense    │
-                          │   4. slack_notifier.py, MITRE ATT&CK mapping  │
-                          │  soar/dashboard_aws.py – Streamlit (SSH tunnel)│
-                          │  MySQL (RDS) – events, blocks                 │
-                          └──────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    A(["👤 Attacker"])
+    ADM(["🧑‍💻 Admin"])
+
+    subgraph ORA["☁️ Oracle Cloud — Sensor"]
+        direction TB
+        CW["🍯 Cowrie honeypot<br/>SSH :22 · Telnet :23"]
+        LS["📤 log_sender.py<br/>batch + checkpoint"]
+        CW -- "cowrie.json" --> LS
+    end
+
+    subgraph AWS["☁️ AWS EC2 — SOAR engine (1 GB RAM)"]
+        direction TB
+        RX["📥 soar_receiver.py<br/>decrypt · verify · rate-limit"]
+        RE["📏 rule_engine.py<br/>ATT&CK-mapped signatures"]
+        NLP["🧠 nlp_judge.py<br/>DistilBERT INT8 · ONNX · ~20 ms"]
+        BL["⛔ iptables block<br/>TTL · re-offense escalation"]
+        DB[("🗄️ MySQL (RDS)<br/>events · blocks")]
+        WEB["🌐 Protected web service<br/>Nginx · HTTPS"]
+        DASH["📊 Streamlit dashboard<br/>127.0.0.1 only"]
+        RX --> RE
+        RE -- "decisive / attack chain" --> BL
+        RE -- "everything else" --> NLP
+        NLP -- "malicious" --> BL
+        RX --> DB
+        BL --> DB
+        DB --> DASH
+        BL -. "drops attacker" .-> WEB
+    end
+
+    SL["💬 Slack alerts<br/>MITRE ATT&CK tagged"]
+
+    A -- "1 · attacks" --> CW
+    LS == "2 · AES-256-GCM<br/>encrypted batches" ==> RX
+    BL -- "3 · notify" --> SL
+    A -. "4 · later visits → blocked" .-> WEB
+    ADM -- "SSH tunnel" --> DASH
+
+    classDef ora fill:#fff4e6,stroke:#f08c00,color:#5c3b00
+    classDef aws fill:#e7f5ff,stroke:#1c7ed6,color:#0b3d66
+    classDef hot fill:#ffe3e3,stroke:#e03131,color:#7a1010
+    classDef ai fill:#f3f0ff,stroke:#7048e8,color:#35206e
+    classDef ext fill:#ebfbee,stroke:#2f9e44,color:#174d22
+    class CW,LS ora
+    class RX,RE,DB,WEB,DASH aws
+    class BL hot
+    class NLP ai
+    class SL ext
+    style ORA fill:#fffaf3,stroke:#f08c00
+    style AWS fill:#f5faff,stroke:#1c7ed6
 ```
 
-**Decision policy:** rule score ≥ 100 → block immediately; everything below 100 → INT8 NLP model decides. The LLM (optional, Ollama) is only used to write human-readable block reasons.
+| Step | What happens |
+|---|---|
+| **1 · Lure** | Attackers hit the Cowrie honeypot on the Oracle server (fake SSH/Telnet shell). |
+| **2 · Ship** | `log_sender.py` batches Cowrie events and sends them to AWS, encrypted and authenticated with AES-256-GCM (shared key), with a checkpoint so nothing is lost if AWS is down. |
+| **3 · Judge & block** | `soar_receiver.py` decides per command (below), blocks the attacker's IP with `iptables` on the protected server (TTL, longer on re-offense) and alerts Slack with MITRE ATT&CK tags. |
+| **4 · Protect** | When the same attacker later reaches the real web service, the connection is already dropped — the honeypot saw them first. |
+
+### Decision pipeline
+
+```mermaid
+flowchart LR
+    C["⌨️ Command<br/>from honeypot"] --> R{"📏 Stage 1 · rules"}
+    R -- "decisive technique<br/>(reverse shell, miner,<br/>download → exec, account takeover)" --> B["⛔ Block now"]
+    R -- "≥ 2 ATT&CK tactics<br/>in one command" --> B
+    R -- "everything else" --> M{"🧠 Stage 2 · INT8 NLP<br/>P(malicious) ≥ 0.5?"}
+    M -- "yes" --> B
+    M -- "no" --> L["✅ Log only"]
+    B --> S["💬 Slack + dashboard<br/>+ optional LLM reason"]
+    classDef hot fill:#ffe3e3,stroke:#e03131,color:#7a1010
+    classDef ai fill:#f3f0ff,stroke:#7048e8,color:#35206e
+    classDef ok fill:#ebfbee,stroke:#2f9e44,color:#174d22
+    class B hot
+    class M ai
+    class L ok
+```
+
+Stage 1 uses no hand-tuned point scores: a command is blocked immediately only if it matches a *decisive* ATT&CK technique or spans **two or more ATT&CK tactics** (threshold chosen on training data so that no benign training command is blocked). Everything else goes to the INT8 NLP model. The LLM (optional, Ollama) only writes human-readable block reasons.
 
 ## Results
 
