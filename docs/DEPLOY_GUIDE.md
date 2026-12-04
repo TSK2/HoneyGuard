@@ -165,7 +165,7 @@ cd ~ && nohup ~/venv/bin/streamlit run dashboard_aws.py > ~/dashboard.log 2>&1 &
 ## 9. 대시보드 SSH 터널 전용 접속 (8501 인터넷 비공개)
 
 1. AWS: `~/.streamlit/config.toml` 에 `address = "127.0.0.1"` (수정본 config.toml 에 포함) 후 대시보드 재시작
-2. 내 PC: 키 파일 복사본을 `C:\Users\PC\.ssh\aws-key.pem` 에 두고 `local_pc\dashboard_tunnel.bat` 실행
+2. 내 PC: 키 파일 복사본을 `%USERPROFILE%\.ssh\aws-key.pem` 에 두고 `local_pc\dashboard_tunnel.bat` 실행
 3. 브라우저 `http://localhost:8501`
 4. AWS 보안 그룹 `DashBoard` 에서 8501 인바운드 규칙 삭제 (SSH 22 는 내 IP 만 허용)
 
