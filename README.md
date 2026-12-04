@@ -15,58 +15,9 @@ Built as a capstone project to answer two questions: *can honeypot data be turne
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    A(["👤 Attacker"])
-    ADM(["🧑‍💻 Admin"])
+<p align="center"><img src="docs/img/architecture.png" alt="HoneyGuard architecture: attacker → Cowrie honeypot on Oracle → AES-256-GCM encrypted batches → SOAR engine on AWS (rules, INT8 NLP, iptables block, MySQL, dashboard) → Slack alerts; the protected web service drops blocked attackers" width="100%"></p>
 
-    subgraph ORA["☁️ Oracle Cloud — Sensor"]
-        direction TB
-        CW["🍯 Cowrie honeypot<br/>SSH :22 · Telnet :23"]
-        LS["📤 log_sender.py<br/>batch + checkpoint"]
-        CW -- "cowrie.json" --> LS
-    end
-
-    subgraph AWS["☁️ AWS EC2 — SOAR engine (1 GB RAM)"]
-        direction TB
-        RX["📥 soar_receiver.py<br/>decrypt · verify · rate-limit"]
-        RE["📏 rule_engine.py<br/>ATT&CK-mapped signatures"]
-        NLP["🧠 nlp_judge.py<br/>DistilBERT INT8 · ONNX · ~20 ms"]
-        BL["⛔ iptables block<br/>TTL · re-offense escalation"]
-        DB[("🗄️ MySQL (RDS)<br/>events · blocks")]
-        WEB["🌐 Protected web service<br/>Nginx · HTTPS"]
-        DASH["📊 Streamlit dashboard<br/>127.0.0.1 only"]
-        RX --> RE
-        RE -- "decisive / attack chain" --> BL
-        RE -- "everything else" --> NLP
-        NLP -- "malicious" --> BL
-        RX --> DB
-        BL --> DB
-        DB --> DASH
-        BL -. "drops attacker" .-> WEB
-    end
-
-    SL["💬 Slack alerts<br/>MITRE ATT&CK tagged"]
-
-    A -- "1 · attacks" --> CW
-    LS == "2 · AES-256-GCM<br/>encrypted batches" ==> RX
-    BL -- "3 · notify" --> SL
-    A -. "4 · later visits → blocked" .-> WEB
-    ADM -- "SSH tunnel" --> DASH
-
-    classDef ora fill:#fff4e6,stroke:#f08c00,color:#5c3b00
-    classDef aws fill:#e7f5ff,stroke:#1c7ed6,color:#0b3d66
-    classDef hot fill:#ffe3e3,stroke:#e03131,color:#7a1010
-    classDef ai fill:#f3f0ff,stroke:#7048e8,color:#35206e
-    classDef ext fill:#ebfbee,stroke:#2f9e44,color:#174d22
-    class CW,LS ora
-    class RX,RE,DB,WEB,DASH aws
-    class BL hot
-    class NLP ai
-    class SL ext
-    style ORA fill:#fffaf3,stroke:#f08c00
-    style AWS fill:#f5faff,stroke:#1c7ed6
-```
+<sub>Diagram source: <a href="docs/diagrams/architecture.mmd">docs/diagrams/architecture.mmd</a> (Mermaid)</sub>
 
 | Step | What happens |
 |---|---|
@@ -77,22 +28,7 @@ flowchart LR
 
 ### Decision pipeline
 
-```mermaid
-flowchart LR
-    C["⌨️ Command<br/>from honeypot"] --> R{"📏 Stage 1 · rules"}
-    R -- "decisive technique<br/>(reverse shell, miner,<br/>download → exec, account takeover)" --> B["⛔ Block now"]
-    R -- "≥ 2 ATT&CK tactics<br/>in one command" --> B
-    R -- "everything else" --> M{"🧠 Stage 2 · INT8 NLP<br/>P(malicious) ≥ 0.5?"}
-    M -- "yes" --> B
-    M -- "no" --> L["✅ Log only"]
-    B --> S["💬 Slack + dashboard<br/>+ optional LLM reason"]
-    classDef hot fill:#ffe3e3,stroke:#e03131,color:#7a1010
-    classDef ai fill:#f3f0ff,stroke:#7048e8,color:#35206e
-    classDef ok fill:#ebfbee,stroke:#2f9e44,color:#174d22
-    class B hot
-    class M ai
-    class L ok
-```
+<p align="center"><img src="docs/img/decision_pipeline.png" alt="Decision pipeline: decisive technique or two or more ATT&amp;CK tactics → block now; otherwise INT8 NLP decides block or log only" width="85%"></p>
 
 Stage 1 uses no hand-tuned point scores: a command is blocked immediately only if it matches a *decisive* ATT&CK technique or spans **two or more ATT&CK tactics** (threshold chosen on training data so that no benign training command is blocked). Everything else goes to the INT8 NLP model. The LLM (optional, Ollama) only writes human-readable block reasons.
 
