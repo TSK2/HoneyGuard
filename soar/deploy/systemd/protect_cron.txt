@@ -1,0 +1,2 @@
+# 매일 00:10 UTC (09:10 KST) 보호 효과 리포트 저장
+10 0 * * * mkdir -p /home/ubuntu/protect_reports && /home/ubuntu/venv/bin/python /home/ubuntu/protect_analysis.py /home/ubuntu/protect_reports/$(date -u +\%F).txt > /dev/null 2>&1 && chown -R ubuntu /home/ubuntu/protect_reports

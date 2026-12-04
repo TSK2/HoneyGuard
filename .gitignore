@@ -1,0 +1,23 @@
+# secrets
+.env
+*.env
+!.env.example
+*.pem
+*.key
+*.ppk
+
+# models & data (published via Releases / samples only)
+*.onnx
+*.safetensors
+*.pt
+*.bin
+data/*
+!data/sample_commands.csv
+
+# logs & runtime
+*.log
+nohup.out
+cowrie_log/
+__pycache__/
+venv/
+.DS_Store

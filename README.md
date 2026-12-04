@@ -1,0 +1,93 @@
+# HoneyGuard
+
+**Multi-cloud honeypot with a lightweight AI judge that blocks attackers automatically.**
+
+A Cowrie honeypot on one cloud server collects real SSH/Telnet attacks. Every login attempt and command is shipped (encrypted) to a SOAR engine on a second cloud server, scored by a rule engine, judged by a small INT8 NLP model, and — if malicious — the attacker's IP is blocked on the protected server with an alert sent to Slack. A Streamlit dashboard shows everything in real time.
+
+Built as a capstone project to answer two questions: *can honeypot data be turned into real defense*, and *can that run on free-tier servers with 1 GB of RAM?*
+
+<p align="center">
+  <img src="docs/img/ui_overview.png" alt="HoneyGuard dashboard overview" width="49%">
+  <img src="docs/img/ui_blocks.png" alt="Automatic block list" width="49%">
+</p>
+
+> Screenshots use demo data.
+
+## Architecture
+
+```
+ Attacker ──SSH/Telnet──▶ ┌──────────────────────────┐
+                          │ Sensor (Oracle Cloud)    │
+                          │  Cowrie honeypot :22/:23 │
+                          │  sensor/log_sender.py    │
+                          └────────────┬─────────────┘
+                                       │ AES-GCM encrypted batches (shared key)
+                                       ▼
+                          ┌──────────────────────────────────────────────┐
+                          │ SOAR engine (AWS EC2)                         │
+                          │  soar/soar_receiver.py                        │
+                          │   1. rule_engine.py   – regex rules, 0-100 pt │
+                          │   2. nlp_judge.py     – INT8 DistilBERT (ONNX)│
+                          │   3. block via iptables + TTL / re-offense    │
+                          │   4. slack_notifier.py, MITRE ATT&CK mapping  │
+                          │  soar/dashboard_aws.py – Streamlit (SSH tunnel)│
+                          │  MySQL (RDS) – events, blocks                 │
+                          └──────────────────────────────────────────────┘
+```
+
+**Decision policy:** rule score ≥ 100 → block immediately; everything below 100 → INT8 NLP model decides. The LLM (optional, Ollama) is only used to write human-readable block reasons.
+
+## Results
+
+Test set: 356 commands (101 new honeypot command templates + 255 real benign commands), time-based split so no test template appears in training.
+
+| Method | Precision | Recall | F1 | FPR | Latency |
+|---|---|---|---|---|---|
+| Rules only | 1.000 | 0.209 | 0.346 | 0.000 | 0.03 ms |
+| Small LLM only (Llama 3.2 3B) | 0.121 | 1.000 | 0.216 | 1.000 | 3,521 ms |
+| DistilBERT INT8 only | 0.786 | 0.767 | 0.776 | 0.029 | 18.7 ms |
+| **Rules + DistilBERT INT8 (deployed)** | **0.795** | **0.814** | **0.805** | **0.029** | **18.3 ms** |
+
+- Across 3 seeds the deployed setup scores **F1 0.76 ± 0.01**.
+- On the 1 GB EC2 instance the INT8 model (67 MB) adds ~150–170 MB of RAM and answers in ~20 ms, with no dependency on an external GPU/LLM.
+- Adding real benign commands to training cut the false-positive rate on normal commands from **26.8% → 2.9–5.2%**.
+
+Full details: [`docs/RESULTS_SUMMARY.md`](docs/RESULTS_SUMMARY.md) (Korean).
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `sensor/` | Honeypot-side log shipper (`log_sender.py`), systemd unit, helper scripts |
+| `soar/` | SOAR receiver, rule engine, NLP judge, Slack notifier, MITRE map, dashboard, Nginx/systemd configs, decoy website (`www/`) |
+| `ml/` | Training (`train_v2.py`), ONNX export, evaluation and labeling tools, labeling guide |
+| `data/sample_commands.csv` | ~100 labeled sample commands (IPs, URLs, domains, hashes masked) |
+| `docs/` | Deployment guide, rule-score rationale, evaluation notes, memory test (Korean) |
+| `tools/dashboard_tunnel.bat` | Opens the dashboard through an SSH tunnel from Windows |
+
+## Quick start
+
+1. **Shared key** – generate a 32-byte key and put the same value in both servers' `~/.honeyguard.env`:
+   ```bash
+   python3 -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"
+   ```
+2. **Config** – copy `.env.example` to `~/.honeyguard.env` on each server, fill it in, `chmod 600`.
+3. **Model** – download `my_security_model_prod_int8.onnx` and `tokenizer.json` from [Releases](../../releases) into `~/nlp_model/`.
+4. **Run** – install the systemd units in `soar/deploy/systemd/` and `sensor/deploy/systemd/` (see [`docs/DEPLOY_GUIDE.md`](docs/DEPLOY_GUIDE.md)).
+
+Requirements: Python 3.10+ — see `soar/requirements.txt` and `sensor/requirements.txt`; Cowrie on the sensor.
+
+## Data & model
+
+- **Dataset:** the full labeled dataset is still being updated and is not published. `data/sample_commands.csv` contains a masked sample. Benign commands collected from personal shell histories are never published.
+- **Model:** a DistilBERT classifier fine-tuned on labeled honeypot commands, exported to ONNX and quantized to INT8. Download it from [Releases](../../releases).
+
+## Security notes
+
+- No secrets live in the code — everything is read from `~/.honeyguard.env`.
+- The admin dashboard binds to `127.0.0.1` and is reached only through an SSH tunnel.
+- Server IPs, domains and decoy details in this repo are placeholders.
+
+## License
+
+[MIT](LICENSE) © 2026 TSK2
