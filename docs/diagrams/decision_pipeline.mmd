@@ -1,0 +1,14 @@
+flowchart LR
+    C["⌨️ Command<br/>from honeypot"] --> R{"📏 Stage 1 · rules"}
+    R -- "decisive technique<br/>(reverse shell, miner,<br/>download → exec, account takeover)" --> B["⛔ Block now"]
+    R -- "≥ 2 ATT&CK tactics<br/>in one command" --> B
+    R -- "everything else" --> M{"🧠 Stage 2 · INT8 NLP<br/>P(malicious) ≥ 0.5?"}
+    M -- "yes" --> B
+    M -- "no" --> L["✅ Log only"]
+    B --> S["💬 Slack + dashboard<br/>+ optional LLM reason"]
+    classDef hot fill:#ffe3e3,stroke:#e03131,color:#7a1010
+    classDef ai fill:#f3f0ff,stroke:#7048e8,color:#35206e
+    classDef ok fill:#ebfbee,stroke:#2f9e44,color:#174d22
+    class B hot
+    class M ai
+    class L ok
