@@ -36,7 +36,7 @@ Stage 1 uses no hand-tuned point scores: a command is blocked immediately only i
 
 ## Results
 
-Evaluated with a time-based split (no test command template appears in training), two-annotator label checks and the pitfall checklist of Arp et al. (USENIX Security 2022). Full details, second test set and limitations: **[Model card](docs/MODEL_CARD.md)**.
+Evaluated with a time-based split (no test command template appears in training), two-annotator label checks and the pitfall checklist of Arp et al. (USENIX Security 2022). Full details, second and third test sets and limitations: **[Model card](docs/MODEL_CARD.md)**.
 
 Test 1: 356 commands (101 new honeypot command templates + 255 real benign commands).
 
@@ -50,7 +50,8 @@ Test 1: 356 commands (101 new honeypot command templates + 255 real benign comma
 - Representative score across 3 seeds: **F1 0.764 ± 0.010**; ROC-AUC 0.956, PR-AUC 0.809.
 - Label agreement between two annotators: Cohen's κ 0.844 (test 1), 0.929 (test 2).
 - Adding real benign commands to training cut false positives on normal usage from **26.8% → 2.9–5.2%**.
-- On a newer second test set (150 commands) the model was weaker than rules + LLM (F1 0.703 vs 0.889); this was mostly caused by 28 inconsistent training labels, fixed in the released `model-v3`. Over both test sets the two setups are equal (F1 0.758 vs 0.765).
+- On a newer second test set (150 commands) the model was weaker than rules + LLM (F1 0.703 vs 0.889); this was mostly caused by 28 inconsistent training labels. Over both test sets the two setups were equal (F1 0.758 vs 0.765).
+- After fixing those labels, the deployed model was checked on a **third, pre-registered test set** of 112 newer commands (first seen 2026-11-26 – 12-14): **F1 0.873** [0.79, 0.95], versus 0.577 for the model before the fix and 0.545 for rules + LLM.
 - On the 1 GB EC2 instance the INT8 model (67 MB) adds ~150–170 MB of RAM and answers in ~20 ms, with no external GPU/LLM.
 
 ## Repository layout
@@ -79,7 +80,7 @@ Requirements: Python 3.10+ — see `soar/requirements.txt` and `sensor/requireme
 ## Data & model
 
 - **Dataset:** the full labeled dataset is still being updated and is not published. `data/sample_commands.csv` contains a masked sample. Benign commands collected from personal shell histories are never published.
-- **Model:** a DistilBERT classifier fine-tuned on labeled honeypot commands, exported to ONNX and quantized to INT8. Download it from [Releases](../../releases). `model-v3` was trained on all labeled data, so the reported test scores are not an unbiased estimate for it — see the [model card](docs/MODEL_CARD.md).
+- **Model:** a DistilBERT classifier fine-tuned on labeled honeypot commands, exported to ONNX and quantized to INT8. Download it from [Releases](../../releases). The latest is `model-v4` (2026-12-14). It was trained on all labeled data, including all three test sets, so the reported test scores are not an unbiased estimate for it — see the [model card](docs/MODEL_CARD.md).
 
 ## Security notes
 

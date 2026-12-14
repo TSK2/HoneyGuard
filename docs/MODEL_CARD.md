@@ -7,7 +7,7 @@
 | Task | Binary classification of a single shell command typed into an SSH/Telnet honeypot: **malicious (1)** vs **benign (0)** |
 | Architecture | DistilBERT (`distilbert-base-uncased`, 6 layers) + sequence-classification head |
 | Format | ONNX, dynamic INT8 quantization — 67 MB, CPU only (`onnxruntime` + `tokenizers`) |
-| Released file | `model-v3` in [Releases](https://github.com/TSK2/HoneyGuard/releases) (`my_security_model_prod_int8.onnx`, `tokenizer.json`, `config.json`) |
+| Released file | `model-v4` (2026-12-14) in [Releases](https://github.com/TSK2/HoneyGuard/releases) (`my_security_model_prod_int8.onnx`, `tokenizer.json`, `config.json`) |
 | Decision threshold | 0.5 (argmax), fixed before testing |
 | Deployed as | 2nd stage of the SOAR engine: commands matching a decisive ATT&CK technique or ≥ 2 ATT&CK tactics are blocked by rules; **all others** go to this model |
 
@@ -23,6 +23,7 @@
 | Train | 4,072 (1,704 malicious) | 700 earlier labeled honeypot commands + 3,000 synthetic attack/benign commands + honeypot commands up to 2026-10-30 + half of the collected real benign commands |
 | Test 1 | 356 (43 malicious) | 101 honeypot command templates **first seen after 2026-10-31** + 255 real benign commands (incl. 19 "attack-looking" dual-use commands) |
 | Test 2 | 150 (33 malicious) | honeypot templates first seen 2026-11-13 – 11-25, not in train/test 1 |
+| Test 3 | 112 (34 malicious) | honeypot templates first seen 2026-11-26 – 12-14, not in train/test 1/test 2 |
 
 - **Time-based split** with template-level de-duplication (IPs, URLs, hashes and numbers normalized) — no test template appears in training.
 - **Labels** follow an intent-based guide written before evaluation ([`ml/LABELING_GUIDE.md`](../ml/LABELING_GUIDE.md), Korean).
@@ -58,15 +59,30 @@
 - On test 2 the model was **significantly worse** than rules + LLM (McNemar p = 0.0013). Combined over both test sets the two are **not different** (p = 0.68).
 - Error analysis: 14 of 15 false positives were Mirai-style `busybox` probe commands, which the guide labels benign but **28 training items still labeled malicious**. Fixing only those 28 labels and retraining (3 seeds) gave test 2 F1 **0.876 ± 0.020** and test 1 F1 0.792 ± 0.032. These test-2 numbers are optimistic because the fix was found by looking at test 2 errors.
 
-## The released model (`model-v3`)
+## Results — Test 3 (112 newer honeypot commands, model-v3 as deployed, no retraining)
 
-`model-v3` = corrected labels + **all** labeled data (train + test 1 + test 2). Because it has seen both test sets, **none of the numbers above are an unbiased estimate of v3**. Its performance will be measured on commands collected after 2026-11-26 (test 3), using the same protocol: pre-registered plan → labels → human spot-check → evaluation.
+Pre-registered plan written before looking at the commands ([`ml/test3/TEST3_PROTOCOL.md`](../ml/test3/TEST3_PROTOCOL.md)). Model and threshold fixed.
+
+| Method | Precision | Recall | F1 [95% CI] | FPR |
+|---|---|---|---|---|
+| **Rules + model-v3 (production setup)** | 0.838 | 0.912 | **0.873 [0.787, 0.946]** | 0.077 |
+| Rules + previous model (before label fix) | 0.444 | 0.824 | 0.577 [0.452, 0.685] | 0.449 |
+| Rules only | 1.000 | 0.441 | 0.612 [0.432, 0.757] | 0.000 |
+| Rules + LLM (previous setup, approximation) | 0.562 | 0.529 | 0.545 [0.393, 0.676] | 0.179 |
+
+- The label fix found on test 2 (0.876, possibly optimistic) **holds on unseen data: F1 0.873**. Better than the previous model (McNemar p < 0.0001) and the rules + LLM approximation (p = 0.0001).
+- Labels for test 3 were drafted by an AI assistant following the guide; no human spot-check this time. "Rules + LLM" is the approximation validated on test 1 (100% agreement), not live LLM calls.
+- Details (Korean): [`ml/test3/TEST3_REPORT.md`](../ml/test3/TEST3_REPORT.md)
+
+## The released model (`model-v4`, 2026-12-14)
+
+`model-v4` = corrected labels + **all** labeled data (train + test 1 + test 2 + test 3), same settings as v3 (3 epochs, seed 42). The best unbiased estimate available is the test-3 result of `model-v3` above (F1 0.873); `model-v4` itself can only be evaluated on commands first seen after 2026-12-14. Before deployment it matched its PyTorch original on 623/625 commands and changed 8/625 decisions compared with v3.
 
 ## Limitations
 
-- Small malicious test sets (43 and 33) → wide confidence intervals.
+- Small malicious test sets (43, 33 and 34) → wide confidence intervals.
 - Labels were drafted by an AI assistant following the guide and confirmed by the author; independence is checked only by one second annotator on samples (κ 0.844 / 0.929). No external expert review yet.
-- Test 2 contains no real benign usage, so it cannot measure false positives on normal admin commands.
+- Test 2 and test 3 contain no real benign usage, so it cannot measure false positives on normal admin commands.
 - Prompt-injection-style inputs (12 cases): 67% detected by the model alone, 83% with rules.
 - Single command, no session context. Account-takeover commands (`| passwd`, `>> authorized_keys`) are covered by a rule in production because the model missed them.
 - The model is public, so attackers can test evasions against it. Keep the rule layer in front of it.
@@ -86,7 +102,7 @@ The evaluation was designed against the 10 pitfalls of **Arp et al., "Dos and Do
 | Base-rate fallacy | Precision reported at 1:1, 1:4, 1:9 |
 | Lab-only evaluation | Deployed on EC2; live protection measured |
 
-Detailed write-ups (Korean): [`RESULTS_SUMMARY.md`](RESULTS_SUMMARY.md), [`EVAL_OBJECTIVITY.md`](EVAL_OBJECTIVITY.md), [`../ml/test2/TEST2_REPORT.md`](../ml/test2/TEST2_REPORT.md).
+Detailed write-ups (Korean): [`RESULTS_SUMMARY.md`](RESULTS_SUMMARY.md), [`EVAL_OBJECTIVITY.md`](EVAL_OBJECTIVITY.md), [`../ml/test2/TEST2_REPORT.md`](../ml/test2/TEST2_REPORT.md), [`../ml/test3/TEST3_REPORT.md`](../ml/test3/TEST3_REPORT.md).
 
 ## Related work
 

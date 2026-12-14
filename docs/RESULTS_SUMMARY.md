@@ -168,3 +168,12 @@ powershell -ExecutionPolicy Bypass -File experiment\run_seeds.ps1     (seed 6회
 - 실제 운영 구성(rule_engine + prod 모델): test2 F1 0.785, Recall 0.939 (계획 외 분석)
 - 결론: '이전 운영보다 정확' 주장 철회. 정확도는 비슷, 이점은 정상 명령 오탐·속도·독립 운영
 - (추가) 사람 검증 40개 kappa 0.929. 원인 진단: 학습 라벨 28개(Mirai busybox 확인 명령)가 가이드와 불일치 -> 보정 후 재학습(seed 3개) test1 E+ 0.792 ± 0.032, test2 E+ 0.876 ± 0.020 (test2 는 낙관적일 수 있음, test3 로 확인 필요). 운영 모델은 아직 미교체
+
+
+## 10. 세 번째 테스트셋 test3 + 운영 모델 교체 (2026-12-14, 상세 `experiment/test3/TEST3_REPORT.md`)
+
+- 계획서(`TEST3_PROTOCOL.md`)를 명령 내용을 보기 전에 작성. 처음 관측일 11/26~12/14, 학습·test1·test2 와 중복 제외 116개 -> AI 라벨 악성 34 / 정상 78 / 애매 4 (이번에는 사람 검증 없음)
+- 그 시점 운영 구성(rule_engine + prod v3, 재학습 없음): **F1 0.873 [0.787, 0.946]**, Precision 0.838, Recall 0.912, 정찰 명령 오탐률 7.7%
+- 비교: 이전 운영 모델 + rule_engine 0.577 (오탐률 44.9%, p < 0.0001), 룰+LLM 근사 0.545 (p = 0.0001), rule_engine 단독 0.612 (p = 0.053)
+- 결론: test2 에서 낙관적일 수 있다고 한 라벨 보정 효과(0.876)가 학습에 없던 test3 에서도 0.873 으로 확인됨
+- 운영 모델 교체: prod v4 = prod v3 데이터·설정 + test3 112개 (`train_prod_v4.py`), INT8 67.4 MB. 12/14 AWS 반영, 백업 `~/backup_soar/pre_model_v4_20261214/`. prod v4 자체 평가는 12/15 이후 데이터로만 가능
